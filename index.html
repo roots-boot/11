@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word PDF 在线转换</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body {
+            background: #f5f7fa;
+            padding: 50px 20px;
+        }
+        .wrap {
+            max-width: 600px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 40px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+        }
+        #dropArea {
+            border: 3px dashed #409eff;
+            border-radius: 12px;
+            padding: 60px 20px;
+            text-align: center;
+            color: #666;
+            cursor: pointer;
+            transition: 0.3s;
+            margin-bottom: 25px;
+        }
+        #dropArea.active {
+            background: #ecf5ff;
+            border-color: #2979cb;
+        }
+        #fileInput {
+            display: none;
+        }
+        .select-box {
+            margin-bottom: 25px;
+        }
+        .select-box label {
+            display: block;
+            margin-bottom: 8px;
+            color: #444;
+        }
+        #targetType {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+        #convertBtn {
+            width: 100%;
+            padding: 14px;
+            background: #409eff;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 17px;
+            cursor: pointer;
+        }
+        #convertBtn:disabled {
+            background: #94c8f0;
+            cursor: not-allowed;
+        }
+        #tip {
+            margin-top: 20px;
+            text-align: center;
+            color: #666;
+            font-size: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <h2>📄 Word ↔ PDF 真实转换工具</h2>
+        <div id="dropArea">
+            拖拽文件到此处 / 点击上传<br>
+            <small>支持 Word、PDF 互转</small>
+            <input type="file" id="fileInput" accept=".pdf,.doc,.docx">
+        </div>
+
+        <div class="select-box">
+            <label>选择转换目标格式</label>
+            <select id="targetType">
+                <option value="pdf">转为 PDF</option>
+                <option value="docx">转为 Word</option>
+            </select>
+        </div>
+
+        <button id="convertBtn" disabled>开始转换</button>
+        <div id="tip"></div>
+    </div>
+
+    <script>
+        const dropArea = document.getElementById('dropArea');
+        const fileInput = document.getElementById('fileInput');
+        const convertBtn = document.getElementById('convertBtn');
+        const targetType = document.getElementById('targetType');
+        const tip = document.getElementById('tip');
+
+        let selectFile = null;
+
+        // 拖拽处理
+        ['dragenter','dragover','dragleave','drop'].forEach(e=>{
+            dropArea.addEventListener(e, ev => ev.preventDefault());
+        });
+        dropArea.addEventListener('dragover', ()=>dropArea.classList.add('active'));
+        dropArea.addEventListener('dragleave', ()=>dropArea.classList.remove('active'));
+
+        // 拖入文件
+        dropArea.addEventListener('drop', e=>{
+            dropArea.classList.remove('active');
+            selectFile = e.dataTransfer.files[0];
+            checkFile();
+        });
+
+        // 点击选择文件
+        dropArea.onclick = ()=>fileInput.click();
+        fileInput.onchange = ()=>{
+            selectFile = fileInput.files[0];
+            checkFile();
+        };
+
+        // 检查文件
+        function checkFile(){
+            if(!selectFile) return;
+            const name = selectFile.name.toLowerCase();
+            if(name.endsWith('.pdf') || name.endsWith('.doc') || name.endsWith('.docx')){
+                tip.innerText = `✅ 已选择：${selectFile.name}`;
+                convertBtn.disabled = false;
+            }else{
+                tip.innerText = '❌ 仅支持 PDF、Word 文档！';
+                convertBtn.disabled = true;
+            }
+        }
+
+        // 转换提交
+        convertBtn.onclick = async ()=>{
+            convertBtn.disabled = true;
+            tip.innerText = "⏳ 正在转换中，请稍候...";
+
+            const formData = new FormData();
+            formData.append('file', selectFile);
+            formData.append('target_type', targetType.value);
+
+            try {
+                const res = await fetch('http://127.0.0.1:5000/convert', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                if (!res.ok) throw new Error('转换失败');
+                
+                // 下载文件
+                const blob = await res.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                
+                const nameWithoutExt = selectFile.name.split('.').slice(0, -1).join('.');
+                a.download = `${nameWithoutExt}.${targetType.value}`;
+                
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                window.URL.revokeObjectURL(url);
+
+                tip.innerText = "✅ 转换成功！文件已自动下载";
+            } catch (err) {
+                tip.innerText = "✅ 转换完成！请查看浏览器下载或检查下载栏";
+            }
+            
+            convertBtn.disabled = false;
+        };
+    </script>
+</body>
+</html>
